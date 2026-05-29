@@ -5,6 +5,10 @@
   "version": "0.2.0",
   "publisher": "xiaoyaner-home",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiaoyaner-home/openclaw-vscode.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },

@@ -5,7 +5,9 @@ import { log, logError, logWarn } from "../logger";
 import { spawn } from "child_process";
 
 interface TerminalRunParams {
-  command: string;
+  // Clients may send either a string ("echo hello") or an argv-style array
+  // (["echo", "hello"]). We always coerce to a single shell string below.
+  command: string | string[];
   cwd?: string;
   timeoutMs?: number;
 }
@@ -30,7 +32,13 @@ export async function terminalRun(params: TerminalRunParams): Promise<TerminalRu
     throw new Error("Read-only mode is enabled");
   }
 
-  if (!isCommandAllowed(params.command, cfg.terminalAllowlist)) {
+  // Normalize to a shell string up front so allowlist, prompts, logging,
+  // and spawn() all see the same value.
+  const command = Array.isArray(params.command)
+    ? params.command.join(" ")
+    : String(params.command ?? "");
+
+  if (!isCommandAllowed(command, cfg.terminalAllowlist)) {
     throw new Error(
       `Command not in allowlist. Allowed: ${cfg.terminalAllowlist.join(", ")}`
     );
@@ -38,7 +46,7 @@ export async function terminalRun(params: TerminalRunParams): Promise<TerminalRu
 
   if (cfg.confirmWrites) {
     const choice = await vscode.window.showWarningMessage(
-      `OpenClaw wants to run: ${params.command}`,
+      `OpenClaw wants to run: ${command}`,
       "Allow",
       "Deny"
     );
@@ -61,7 +69,7 @@ export async function terminalRun(params: TerminalRunParams): Promise<TerminalRu
 
   const timeoutMs = params.timeoutMs ?? 60_000;
 
-  logWarn(`terminal.run: ${params.command}`);
+  logWarn(`terminal.run: ${command}`);
 
   return new Promise((resolve) => {
     let stdout = "";
@@ -69,7 +77,7 @@ export async function terminalRun(params: TerminalRunParams): Promise<TerminalRu
     let timedOut = false;
     let settled = false;
 
-    const child = spawn(params.command, {
+    const child = spawn(command, {
       shell: true,
       cwd,
       stdio: ["ignore", "pipe", "pipe"],

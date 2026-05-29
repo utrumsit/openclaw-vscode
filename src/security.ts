@@ -36,9 +36,12 @@ export function resolveWorkspacePath(relativePath: string): vscode.Uri {
 /**
  * Check if a terminal command is in the allowlist.
  */
-export function isCommandAllowed(command: string, allowlist: string[]): boolean {
+export function isCommandAllowed(command: string | string[], allowlist: string[]): boolean {
+  // Callers may pass an argv-style array (the JSON-RPC client does); coerce
+  // before tokenizing so we don't crash on `.trim()` of a non-string.
+  const commandStr = Array.isArray(command) ? command.join(" ") : String(command ?? "");
   // Extract the base command (first token)
-  const baseCmd = command.trim().split(/\s+/)[0];
+  const baseCmd = commandStr.trim().split(/\s+/)[0];
   if (!baseCmd) {
     return false;
   }

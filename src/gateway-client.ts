@@ -3,7 +3,11 @@ import { randomUUID } from "crypto";
 import { log, logError } from "./logger";
 import { loadOrCreateDeviceIdentity, publicKeyRawBase64Url, signPayload } from "./device-identity";
 
-const PROTOCOL_VERSION = 3;
+// Highest protocol we know how to speak. Bump when the wire format changes.
+const PROTOCOL_VERSION = 4;
+// Lowest protocol we'll still accept. Lets the extension keep working
+// against gateways that haven't upgraded yet.
+const MIN_PROTOCOL_VERSION = 3;
 const VERSION = "0.1.0";
 
 export type InvokeHandler = (
@@ -167,7 +171,7 @@ export class GatewayClient {
     const signature = signPayload(identity.privateKeyPem, payload);
 
     const params = {
-      minProtocol: PROTOCOL_VERSION,
+      minProtocol: MIN_PROTOCOL_VERSION,
       maxProtocol: PROTOCOL_VERSION,
       client: {
         id: "node-host",
@@ -198,7 +202,9 @@ export class GatewayClient {
         this.setState("connected");
       })
       .catch((err) => {
-        logError(`Connect rejected: ${err.message}`);
+        const code = err?.code ? ` code=${err.code}` : "";
+        const details = err?.details ? ` details=${JSON.stringify(err.details)}` : "";
+        logError(`Connect rejected:${code} ${err.message}${details}`);
         this.ws?.close(1008, "connect failed");
       });
   }
@@ -246,9 +252,14 @@ export class GatewayClient {
       if (parsed.ok) {
         p.resolve(parsed.payload);
       } else {
-        p.reject(
-          new Error(parsed.error?.message ?? "unknown error")
+        // Preserve code + details on the rejected Error so callers can
+        // surface them (e.g. `expectedProtocol` in a connect failure).
+        const gwErr: Error & { code?: string; details?: unknown } = new Error(
+          parsed.error?.message ?? "unknown error"
         );
+        gwErr.code = parsed.error?.code;
+        gwErr.details = parsed.error?.details;
+        p.reject(gwErr);
       }
     }
   }

@@ -110,13 +110,17 @@ export async function agentRun(params: AgentRunParams): Promise<AgentRunResult> 
   const mode = params.mode || cfg.agentDefaultMode || "agent";
   const model = params.model || cfg.agentDefaultModel || undefined;
 
+  // Defend against callers that omit `prompt`: the CLI still gets a (possibly
+  // empty) string argument and downstream `.slice()` doesn't blow up.
+  const prompt = params.prompt ?? "";
+
   // Build command
-  const args: string[] = ["--trust", "-p", params.prompt]; // --trust bypasses Workspace Trust prompt
+  const args: string[] = ["--trust", "-p", prompt]; // --trust bypasses Workspace Trust prompt
   if (mode !== "agent") args.push(`--mode=${mode}`);
   if (model) args.push(`--model`, model);
   args.push("--output-format", "text");
 
-  logWarn(`agent.run: mode=${mode} model=${model || "auto"} prompt="${params.prompt.slice(0, 80)}..."`);
+  logWarn(`agent.run: mode=${mode} model=${model || "auto"} prompt="${prompt.slice(0, 80)}..."`);
 
   let cwd: string | undefined;
   if (params.cwd) {
