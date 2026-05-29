@@ -201,7 +201,7 @@ function flattenDocSymbols(
 
 export async function langSymbols(
   params: SymbolsParams
-): Promise<{ symbols: SymbolEntry[] }> {
+): Promise<{ symbols: SymbolEntry[]; total?: number }> {
   // Document symbols (specific file)
   if (params.path) {
     const uri = resolveWorkspacePath(params.path);
@@ -218,10 +218,14 @@ export async function langSymbols(
   // Workspace symbols (search query)
   const query = params.query ?? "";
   const timeoutMs = getConfig().commandTimeout * 1000;
+  // executeCommand returns vscode.Thenable; withTimeout's signature requires a
+  // real Promise, so wrap it. Functionally identical; just a type bridge.
   const results = await withTimeout(
-    vscode.commands.executeCommand<vscode.SymbolInformation[]>(
-      "vscode.executeWorkspaceSymbolProvider",
-      query
+    Promise.resolve(
+      vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+        "vscode.executeWorkspaceSymbolProvider",
+        query
+      )
     ),
     timeoutMs,
     `workspace symbols "${query}"`
